@@ -1,6 +1,6 @@
 # SheDrive — Mobile Rider Stories
 > Canonical backlog for all [Mobile] Rider stories. Organized by sprint and feature.
-> Last updated: 2026-11-17 (#1549 recent places come from the API, #7038)
+> Last updated: 2026-12-02 (#7662 App settings and Contact support removed from the menu; #7666 FAQ and terms open as web pages)
 > Stories with changes from original are marked ✏️
 
 ---
@@ -2637,5 +2637,58 @@ When the trip's payment method is Card, the trip-complete screen shows a payment
 
 ### Mockup (ADO comment)
 - Delete account: https://shedrive-web.abdelrahman-arcorp.workers.dev/rider/delete-account.html
+
+---
+
+## [Mobile] #7662 — Remove App settings and Contact support from the rider menu 🆕
+**Feature:** #1532 Rider Authentication | **Sprint:** —
+
+**Description:** As a rider, I want the menu to show only the items I use so that it stays short and clear.
+
+### Rules
+- App settings and Contact support are removed from the rider app menu.
+- All other menu items stay as they are.
+
+---
+
+# FAQ and terms web pages (2026-12-02)
+
+> The FAQ and the terms and conditions are web pages the apps open in a web view. Design: #7664 FAQ web page, #7665 Terms and conditions web page.
+
+## [Mobile] #7666 — Rider opens the FAQ and the terms and conditions 🆕
+**Feature:** #1532 Rider Authentication | **Sprint:** — | **Tag:** Rider
+
+**Description:** As a rider, I want to read the FAQ and the terms and conditions inside the app so that I can find answers and know the rules without leaving the app.
+
+### Rules
+- **Help** in the menu opens the rider FAQ page in an in-app web view, in place of the in-app FAQ screen.
+- A new menu item, **Terms and conditions** (الشروط والأحكام), sits under Help and opens the rider terms page the same way.
+- The web view has the app's top bar: back arrow and the page title (*FAQ* / *Terms and conditions*); back closes it and returns to the menu.
+- The app adds `?lang=ar` or `?lang=en` — the app's current language — to the link.
+- A link that leaves the page (the *Email support* button) opens outside the web view: the phone's mail app.
+- The links come from #7668 and are not built into the app, so they can move without an app release.
+
+### Acceptance Criteria
+**Scenario 1 — FAQ in her language**
+- Given the app is in Arabic
+- When she taps Help in the menu
+- Then the FAQ opens in the web view in Arabic, right to left, with "الأسئلة الشائعة" in the top bar
+
+**Scenario 2 — No connection**
+- Given she is offline
+- When she opens Terms and conditions
+- Then she sees the app's standard no-connection message with Try again, not a browser error page
+
+### Out of Scope
+- Accepting the terms at sign-up
+- Editing the FAQ from the admin portal — the pages change only when a new version is published
+
+### Dependencies
+- #7668 [API] FAQ and terms pages are published at fixed links
+- Design: #7664 FAQ web page, #7665 Terms and conditions web page
+
+### Mockup (ADO comment)
+- Rider FAQ: https://shedrive-web.abdelrahman-arcorp.workers.dev/webview/rider/faq?lang=en
+- Rider terms and conditions: https://shedrive-web.abdelrahman-arcorp.workers.dev/webview/rider/terms?lang=en
 
 ---

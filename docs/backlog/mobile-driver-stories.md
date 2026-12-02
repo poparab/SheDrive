@@ -1,6 +1,6 @@
 # SheDrive — Mobile Driver Stories
 > Canonical backlog for all [Mobile] Driver stories. Organized by sprint and feature.
-> Last updated: 2026-11-15 (#5626 out of scope: no approval on any payout method change)
+> Last updated: 2026-12-02 (#1788 settlement taken out until stakeholders decide; #7663 App settings and Contact support removed from the menu; #7667 FAQ and terms open as web pages)
 > Stories with changes from original are marked ✏️ | New stories marked 🆕
 
 ---
@@ -2316,17 +2316,15 @@ The earnings dashboard is accessible from the driver home screen menu or profile
 
 ### Rules
 - Reached from the earnings screen and the profile menu.
-- The card shows her balance in EGP with its sign: minus = she owes SheDrive (badge "Amount Due"), plus = SheDrive owes her. Under it: settlement limit and last settlement date.
-- "Settle Now" and "Settlement History" open the settlement screen (#3989).
-- Limit band: at 80% of the limit "اقتربتِ من حد الرصيد ({{owed}} من {{limit}} جنيه). سدّدي لتفادي إيقاف العمل." / "You are close to the balance limit ({{owed}} of {{limit}} EGP). Settle up to keep working."; at the limit "لا يمكنكِ الاتصال حتى تسدّدي رصيدك." / "You cannot go online until you settle your balance."
-- She can't ask for a payout. A payout Finance sends shows up as a statement row.
+- The card shows her balance in EGP with its sign: minus = she owes SheDrive (badge "Amount Due"), plus = SheDrive owes her (badge "Owed to You"). Under it: her balance limit.
+- Limit band: at 80% of the limit "اقتربتِ من حد الرصيد ({{owed}} من {{limit}} جنيه)." / "You are close to the balance limit ({{owed}} of {{limit}} EGP)."; at the limit "وصلتِ إلى حد الرصيد ولا يمكنكِ الاتصال الآن." / "You have reached the balance limit and can't go online."
 - The screen is read-only.
 
 ### Statement
 | Item | Rule |
 |---|---|
-| Row types | Trip commission, Cancellation fee, Cancellation fee credit, Rider fee recovery, Settlement received, Payout sent |
-| Row | Type, date and time, amount in EGP; credits green, debits red |
+| Row types | Trip commission, Cancellation fee, Cancellation fee credit, Rider fee recovery, Payout sent |
+| Row | Type, date and time, signed amount in EGP; credits green, debits red |
 | Period filter | Today (default), This week, This month; grouped under Today, Yesterday, then the date, newest first |
 | Filter effect | Narrows the list only; the balance and the limit band don't change |
 | Tap | A trip row opens that trip's detail (#1594) |
@@ -2334,17 +2332,17 @@ The earnings dashboard is accessible from the driver home screen menu or profile
 | Never shown | The commission percentage or the gross fare |
 
 ### Acceptance Criteria
-**Scenario 1 — She owes**
+**Scenario 1 — She owes, near the limit**
 - Given she owes 2,650 EGP against a 3,000 EGP limit
-- Then the card shows −2,650.00 EGP with "Amount Due" and the limit band warns her
+- Then the card shows −2,650.00 EGP with "Amount Due" and the near-limit band
 
 **Scenario 2 — SheDrive owes her**
 - Given SheDrive owes her 2,850.50 EGP
-- Then the card shows +2,850.50 EGP and no warning band
+- Then the card shows +2,850.50 EGP with "Owed to You" and no band
 
 **Scenario 3 — At the limit**
 - Given she owes 3,000 EGP against a 3,000 EGP limit
-- Then the band says she cannot go online until she settles
+- Then the at-limit band is shown
 
 **Scenario 4 — Switch period**
 - Given rows today, yesterday and on 23 Sep
@@ -2357,21 +2355,20 @@ The earnings dashboard is accessible from the driver home screen menu or profile
 
 **Scenario 6 — Zero balance**
 - Given her balance is 0
-- Then "No Fees Due — Your balance is clear" is shown with Settlement History
+- Then "No Fees Due — Your balance is clear" is shown
 
 **Scenario 7 — Can't load**
 - Given the request fails
 - Then "تعذّر تحميل الرصيد. تحقّقي من اتصالك." / "Unable to load balance. Check your connection." is shown with Retry
 
 ### Out of Scope
-- Asking for a payout
-- Paying from inside the app
+- Settlement — the Settle Now button, Settlement History and the last settlement line in the attached Figma screens are not built until the stakeholders decide
+- Asking for a payout or paying from inside the app
 - Payout status of each earning — #5627
 - Export, PDF receipts, disputes
 
 ### Dependencies
 - #1781 [API] Driver retrieves her balance and statement — Closed
-- #3989 [Mobile] Driver settles what she owes and sees her settlement history
 - #1594 [Mobile] Driver views past trip detail
 - #3977 [Driver] Balance & Statement — design
 
@@ -2398,24 +2395,24 @@ The earnings dashboard is accessible from the driver home screen menu or profile
 ### Rules
 - Reached from the balance screen (#1788), the blocked go-online sheet (#3988) and the profile menu.
 - Top card: "Amount You Owe" as −EGP, or "Amount to Receive" as +EGP when SheDrive owes her.
-- Ways to settle: Cash Office, Bank Deposit, Mobile Wallet, Field Agent. Each opens a sheet with its details and a copy button on each value:
+- Ways to settle: Bank Deposit, Fawry, Mobile Wallet. Each opens a sheet with its details and a copy button on each value:
 | Way | Details |
 |---|---|
-| Cash Office | Office address, working hours; bring your national ID |
 | Bank Deposit | Bank name, account number, account holder; put your driver ID in the transfer note |
+| Fawry | Service name and code; pay at any Fawry outlet or in the Fawry app and keep the Fawry reference |
 | Mobile Wallet | Wallet number, provider |
-| Field Agent | Agent name, phone number, area; call or WhatsApp before you meet |
 
 - The details are set in the app, not by an admin.
 - Under the ways: "يطابق فريق المالية دفعتكِ باستخدام رقمكِ القومي. احتفظي برقم مرجع التحويل." / "Finance matches your payment to you by your national ID. Keep the reference of your transfer."
 - She never pays inside the app. Finance records the settlement after she hands the money over; then her balance updates and, if she is under the limit, she can go online at once with no restart.
 - Settlement history: newest first, each with amount, date, way and receipt number (S-nnnn — the same number Finance sees). Next page loads at the end of the list.
+- A settlement recorded through Cash Office or Field Agent before they were removed (#7094) keeps that way in her history.
 
 ### Acceptance Criteria
 **Scenario 1 — Settlement recorded**
-- Given she owes 1,650 EGP and pays it at the office, recorded as S-1042
+- Given she owes 1,650 EGP and pays it by bank deposit, recorded as S-1042
 - When she opens the screen
-- Then she owes 0 and a row shows +1,650 EGP, today, Cash Office, S-1042
+- Then she owes 0 and a row shows +1,650 EGP, today, Bank Deposit, S-1042
 
 **Scenario 2 — Part payment**
 - Given she owes 1,650 EGP and pays 1,000 EGP
@@ -2446,6 +2443,7 @@ The earnings dashboard is accessible from the driver home screen menu or profile
 - #1788 [Mobile] Driver views her balance and statement
 - #3988 [Mobile] Driver is blocked from going online while her balance is over the limit
 - #3979 [Driver] Settle What You Owe — design
+- #7094 [Admin] Settlement — channels, several settlements per driver and paying more than she owes
 
 ### Mockup (ADO comment)
 
@@ -2830,5 +2828,50 @@ The driver can cancel at two points: while navigating to the pickup (en_route_pi
 
 ### Mockup (ADO comment)
 - Delete account: https://shedrive-web.abdelrahman-arcorp.workers.dev/driver/delete-account.html
+
+---
+
+## [Mobile] #7663 — Remove App settings and Contact support from the driver menu 🆕
+**Feature:** #1538 Driver Authentication | **Sprint:** —
+
+**Description:** As a driver, I want the menu to show only the items I use so that it stays short and clear.
+
+### Rules
+- App settings and Contact support are removed from the driver app menu.
+- All other menu items stay as they are.
+
+---
+
+# FAQ and terms web pages (2026-12-02)
+
+> The FAQ and the terms and conditions are web pages the apps open in a web view. Design: #7664 FAQ web page, #7665 Terms and conditions web page.
+
+## [Mobile] #7667 — Driver opens the FAQ and the terms and conditions 🆕
+**Feature:** #1538 Driver Authentication | **Sprint:** — | **Tag:** Driver
+
+**Description:** As a driver, I want to read the FAQ and the terms and conditions inside the app so that I can find answers and know the rules without leaving the app.
+
+### Rules
+- Same as the rider app (#7666), with these differences:
+- **FAQ** in her profile menu opens the *driver* FAQ page in the web view, in place of the in-app FAQ screen.
+- A new **Terms and conditions** row sits under FAQ and opens the *driver* terms page.
+
+### Acceptance Criteria
+**Scenario 1 — Driver terms**
+- Given the app is in English
+- When she taps Terms and conditions in her profile menu
+- Then the driver terms page opens in English, with sections such as Fares and commission and Payouts
+
+### Out of Scope
+- Accepting the terms during onboarding
+
+### Dependencies
+- #7666 [Mobile] Rider opens the FAQ and the terms and conditions
+- #7668 [API] FAQ and terms pages are published at fixed links
+- Design: #7664, #7665
+
+### Mockup (ADO comment)
+- Driver FAQ: https://shedrive-web.abdelrahman-arcorp.workers.dev/webview/driver/faq?lang=en
+- Driver terms and conditions: https://shedrive-web.abdelrahman-arcorp.workers.dev/webview/driver/terms?lang=en
 
 ---

@@ -1,6 +1,6 @@
 # SheDrive — API Stories
 > Canonical backlog for all [API] stories. Organized by sprint and feature.
-> Last updated: 2026-11-17 (#7036 earnings period filter; #7038 rider recent places)
+> Last updated: 2026-12-02 (#7668 FAQ and terms pages published at fixed links)
 > Stories with changes from original are marked ✏️ | New stories marked 🆕
 
 ---
@@ -4580,5 +4580,54 @@ The snapshot fields (who raised it, the trip context, the place and the time of 
 
 ### Mockup (ADO comment)
 - Delete account: https://shedrive-web.abdelrahman-arcorp.workers.dev/driver/delete-account.html
+
+---
+
+# FAQ and terms web pages (2026-12-02)
+
+## [API] #7668 — FAQ and terms pages are published at fixed links 🆕
+**Feature:** #1600 Auth API (Shared) | **Sprint:** — | **Tag:** API
+
+**Description:** As the rider and driver apps, I want the FAQ and terms pages published at fixed public links so that riders and drivers can open them in an in-app web view.
+
+> One [API] story serves both [Mobile] #7666 and #7667: it is hosting, not an endpoint per app.
+
+### Rules
+- The design team delivers a static folder (`webview/`: four HTML pages, one stylesheet, one script, the logo). It is hosted **as delivered**: no backend code, no database, no admin screen.
+- Served over HTTPS, public — no sign-in, no cookies.
+- Each page keeps one fixed link. A new version replaces the files at the same links.
+- The four links are given to the mobile team as configuration, not built into the apps:
+
+| Page | Path in the delivered folder |
+|---|---|
+| Rider — FAQ | `webview/rider/faq.html` |
+| Rider — Terms and conditions | `webview/rider/terms.html` |
+| Driver — FAQ | `webview/driver/faq.html` |
+| Driver — Terms and conditions | `webview/driver/terms.html` |
+
+### Acceptance Criteria
+**Scenario 1 — Opens without signing in**
+- Given the pages are published
+- When the rider app opens the rider FAQ link with `?lang=ar`
+- Then the page loads in Arabic without asking for a sign-in
+
+**Scenario 2 — Updated text, same link**
+- Given the designer delivers a new rider terms page with a new "Last updated" date
+- When it is published
+- Then the same link shows the new date the same day
+
+### Out of Scope
+- Editing the pages from the admin portal
+- Sign-in or any personal data on the pages
+
+### Dependencies
+- #7666 and #7667 [Mobile] — the apps that open the links
+- Design: #7664 FAQ web page, #7665 Terms and conditions web page
+
+### Mockup (ADO comment)
+- Rider FAQ: https://shedrive-web.abdelrahman-arcorp.workers.dev/webview/rider/faq?lang=en
+- Rider terms: https://shedrive-web.abdelrahman-arcorp.workers.dev/webview/rider/terms?lang=en
+- Driver FAQ: https://shedrive-web.abdelrahman-arcorp.workers.dev/webview/driver/faq?lang=en
+- Driver terms: https://shedrive-web.abdelrahman-arcorp.workers.dev/webview/driver/terms?lang=en
 
 ---
