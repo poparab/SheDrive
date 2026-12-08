@@ -4622,7 +4622,6 @@ The snapshot fields (who raised it, the trip context, the place and the time of 
 
 ### Dependencies
 - #7666 and #7667 [Mobile] — the apps that open the links
-- Design: #7664 FAQ web page, #7665 Terms and conditions web page
 
 ### Mockup (ADO comment)
 - Rider FAQ: https://shedrive-web.abdelrahman-arcorp.workers.dev/webview/rider/faq?lang=en

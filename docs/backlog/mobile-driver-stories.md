@@ -2844,7 +2844,7 @@ The driver can cancel at two points: while navigating to the pickup (en_route_pi
 
 # FAQ and terms web pages (2026-12-02)
 
-> The FAQ and the terms and conditions are web pages the apps open in a web view. Design: #7664 FAQ web page, #7665 Terms and conditions web page.
+> The FAQ and the terms and conditions are web pages the apps open in a web view.
 
 ## [Mobile] #7667 — Driver opens the FAQ and the terms and conditions 🆕
 **Feature:** #1538 Driver Authentication | **Sprint:** — | **Tag:** Driver
@@ -2868,7 +2868,6 @@ The driver can cancel at two points: while navigating to the pickup (en_route_pi
 ### Dependencies
 - #7666 [Mobile] Rider opens the FAQ and the terms and conditions
 - #7668 [API] FAQ and terms pages are published at fixed links
-- Design: #7664, #7665
 
 ### Mockup (ADO comment)
 - Driver FAQ: https://shedrive-web.abdelrahman-arcorp.workers.dev/webview/driver/faq?lang=en

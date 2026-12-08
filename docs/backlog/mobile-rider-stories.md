@@ -2653,7 +2653,7 @@ When the trip's payment method is Card, the trip-complete screen shows a payment
 
 # FAQ and terms web pages (2026-12-02)
 
-> The FAQ and the terms and conditions are web pages the apps open in a web view. Design: #7664 FAQ web page, #7665 Terms and conditions web page.
+> The FAQ and the terms and conditions are web pages the apps open in a web view.
 
 ## [Mobile] #7666 — Rider opens the FAQ and the terms and conditions 🆕
 **Feature:** #1532 Rider Authentication | **Sprint:** — | **Tag:** Rider
@@ -2685,7 +2685,6 @@ When the trip's payment method is Card, the trip-complete screen shows a payment
 
 ### Dependencies
 - #7668 [API] FAQ and terms pages are published at fixed links
-- Design: #7664 FAQ web page, #7665 Terms and conditions web page
 
 ### Mockup (ADO comment)
 - Rider FAQ: https://shedrive-web.abdelrahman-arcorp.workers.dev/webview/rider/faq?lang=en
