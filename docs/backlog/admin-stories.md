@@ -1,6 +1,6 @@
 # SheDrive — Admin Portal Stories
 > Canonical backlog for all [Admin] stories. Organized by sprint and feature.
-> Last updated: 2026-11-17 (#7037 pickup geofence radius on the Operations tab, with mockup links)
+> Last updated: 2026-12-20 (#8026, #8027 rewritten scenario-led; #8338 trip detail and rider balance show extra charges, unpaid card charges and switches to cash)
 > Stories with changes from original are marked ✏️ | New stories marked 🆕
 
 > **Role model (2026-10-27):** Five admin roles — **Admin (users & IT)**, **Operations officer**,
@@ -5664,3 +5664,129 @@ File result when any row fails: *File rejected — {n} rows failed the business 
 - Read-only for an Operations officer: https://shedrive-web.abdelrahman-arcorp.workers.dev/admin-v2/pricing-policies.html?as=ops_officer&tab=operations
 
 ---
+
+
+# Online card payment (2026-12-13)
+
+> Round 1 — the regular cases: the amount is held on her card when she requests (fare estimate + outstanding fee, plus the hold buffer — default 20%, set by the Financial lead) and the final fare is charged at trip end. Created in ADO 2026-12-13 with tag `Online payment`. Edge cases (fare above the hold, failed charge, switching method during the trip) come in a second round.
+
+---
+
+## [Admin] #8026 — Financial lead switches card payment on and sets the hold buffer 🆕
+**Feature:** #1755 Admin — Pricing & Rate Management | **Sprint:** — | **Tag:** Online payment
+
+**Description:** As a Financial lead, I want to switch card payment on or off and set the hold buffer, so that SheDrive decides when riders can pay by card and how much is held above the fare estimate.
+
+### Rules
+- A **Card payment** card on Global policies → Finance tab, sent with the tab's approval request (#6567). Financial lead edits; other roles read only.
+- Backend is in this story: the settings feed payment options (#6689) and the estimate (#8022).
+
+### Field Validation
+| Field | Required | Type / Format | Accepted values | Min | Max | Default | Error — empty | Error — invalid | Error — range/length |
+|---|---|---|---|---|---|---|---|---|---|
+| Card payment / الدفع بالبطاقة | Yes | Switch | On / مفعّل · Off / متوقف | — | — | Off | — | — | — |
+| Hold buffer (%) / نسبة الحجز الإضافية | Yes | Whole number | Digits only | 0 | 100 | 20 | Enter the hold buffer / أدخل نسبة الحجز الإضافية | Enter a whole number / أدخل رقمًا صحيحًا | Must be between 0 and 100 / يجب أن تكون بين 0 و100 |
+
+### Acceptance Criteria
+**Scenario 1 — Switched on**
+- When Nour (Financial lead) switches it On and sends the tab
+- Then it shows in the request's Before → After and applies only after Hala (another Financial lead) approves
+
+**Scenario 2 — Buffer changed**
+- Given a trip in progress holds 120 at 20%
+- When 30% is approved
+- Then that trip keeps 120, the next 100.00 estimate holds 130
+
+**Scenario 3 — Switched off during a card trip**
+- Then that trip is still charged by card, saved cards are kept, and new estimates offer Cash only
+
+**Scenario 4 — Read-only or rejected**
+- An Operations lead sees both fields read-only; a rejected request keeps the old values
+
+### Out of Scope
+- Provider setup, buffer per zone or rider, a cap on the hold
+
+### Dependencies
+- #6567 Finance tab approval · #6689 · #8022
+
+---
+
+## [Admin] #8027 — Trip detail shows the trip's payment: held, charged and released 🆕
+**Feature:** #1615 Admin Operations Dashboard | **Sprint:** — | **Tag:** Online payment
+
+**Description:** As an Operations officer or a Financial officer, I want a trip's detail page to show how it was paid and what was held, charged and released on the rider's card, so that I can answer a rider or a driver who asks what happened to her money.
+
+### Rules
+- A read-only **Payment** panel on trip detail (#1671, #1672) replaces the Payment method row. Backend is in this story.
+
+| Row | Cash trip | Card trip |
+|---|---|---|
+| Method | Cash | Card |
+| Card | — | Visa •••• 4242 |
+| Held by | Driver | SheDrive |
+| Status | — | On hold · Charged · Released · Fee charged |
+| Held / Charged / Released | — | Amount, date and time |
+
+### Acceptance Criteria
+**Scenario 1 — Completed card trip**
+- Given 120.00 held, fare 96.50
+- Then status Charged: Held 120.00, Charged 96.50, Released 23.50
+
+**Scenario 2 — In progress**
+- Then status On hold, Charged and Released empty
+
+**Scenario 3 — No ride**
+- Given no driver, a free cancel or a driver cancel
+- Then status Released, Released 120.00
+
+**Scenario 4 — Cancelled with a fee**
+- Then status Fee charged, Charged 20.00, Released 100.00
+
+**Scenario 5 — Cash trip**
+- Then only Method Cash and Held by Driver
+
+### Out of Scope
+- Extra, unpaid and switched trips (#8338), refunding from admin, a payment column on the trip list
+
+### Dependencies
+- #1671 · #1672 · #8022 · #8023 · #8024
+
+---
+
+## [Admin] #8338 — Trip detail and rider balance show extra charges, unpaid card charges and switches to cash 🆕
+**Feature:** #1615 Admin Operations Dashboard | **Sprint:** — | **Tag:** Online payment
+
+**Description:** As an Operations officer or a Financial officer, I want to see when a card trip was charged more than the hold, could not be charged, or was switched to cash, so that I can explain to a rider what she paid and what she still owes.
+
+### Rules
+- Adds statuses to the Payment panel (#8027) and an “Unpaid card charge” type to rider outstanding fees (#4005). Read-only; backend is in this story.
+
+### Acceptance Criteria
+**Scenario 1 — Extra charged**
+- Given 120.00 held, fare 134.50
+- Then status Extra charged: Charged 120.00, Extra charged 14.50 with its time, Released 0.00
+
+**Scenario 2 — Extra charge failed**
+- Then status Unpaid: Extra amount 14.50 with “Charge failed · time”, and “Added to rider balance” 14.50 linking to her fees
+
+**Scenario 3 — Whole charge failed**
+- Then status Unpaid: Charged 0.00 with “Charge failed · time”, Released 120.00, Added to rider balance 96.50
+
+**Scenario 4 — Rider balance**
+- When a Financial officer opens her outstanding fees
+- Then “Unpaid card charge” 14.50 shows with a link to the trip, counts in her total, and turns settled once recovered
+
+**Scenario 5 — Switched to cash**
+- Then status Switched to cash: Method Cash, “Switched from Visa •••• 4242 during the trip”, Held by Driver, Released 120.00
+
+**Scenario 6 — Being confirmed**
+- Then the status stays On hold until the provider answers
+
+### Out of Scope
+- Charging, refunding or writing off from admin, chargebacks
+
+### Dependencies
+- #8027 · #4005 · #8334 · #8335
+
+---
+

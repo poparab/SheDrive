@@ -1,6 +1,6 @@
 # SheDrive — Mobile Driver Stories
 > Canonical backlog for all [Mobile] Driver stories. Organized by sprint and feature.
-> Last updated: 2026-12-02 (#1788 settlement taken out until stakeholders decide; #7663 App settings and Contact support removed from the menu; #7667 FAQ and terms open as web pages)
+> Last updated: 2026-12-20 (#8020 rewritten scenario-led; #8333 driver is told the rider will pay cash)
 > Stories with changes from original are marked ✏️ | New stories marked 🆕
 
 ---
@@ -2874,3 +2874,69 @@ The driver can cancel at two points: while navigating to the pickup (en_route_pi
 - Driver terms and conditions: https://shedrive-web.abdelrahman-arcorp.workers.dev/webview/driver/terms?lang=en
 
 ---
+
+
+# Online card payment (2026-12-13)
+
+> Round 1 — the regular cases: the amount is held on her card when she requests (fare estimate + outstanding fee, plus the hold buffer — default 20%, set by the Financial lead) and the final fare is charged at trip end. Created in ADO 2026-12-13 with tag `Online payment`. Edge cases (fare above the hold, failed charge, switching method during the trip) come in a second round.
+
+---
+
+## [Mobile] #8020 — Driver sees how the trip is paid and collects nothing on a card trip 🆕
+**Feature:** #1543 Trip Completion — Driver | **Sprint:** — | **API:** #8025 | **Tag:** Online payment
+
+**Description:** As a driver, I want to see whether a trip is paid in cash or by card, and to be told clearly not to collect cash on a card trip, so that I never ask a rider to pay twice.
+
+### Rules
+- She never sees the rider's card. Her net earnings are the same as on a cash trip and go to her balance as money owed to her (#1788).
+- Arabic wording is in the mockup.
+
+### Acceptance Criteria
+**Scenario 1 — Card badge**
+- Given a rider requested with a card
+- Then the request and every trip screen show “Card — paid in the app”
+
+**Scenario 2 — Card trip ends**
+- Given the fare is 100.00 EGP and the commission 20%
+- When she ends the trip
+- Then in place of the cash screen she sees “Paid by card”, “Don't collect cash from the rider”, the fare paid in the app and net 80.00 EGP added to her balance
+
+**Scenario 3 — The rider owed a fee**
+- Given the rider owed 20.00 EGP
+- Then the screen shows fare, fee and 120.00 total paid in the app, and that she collects nothing
+
+**Scenario 4 — Cash trip**
+- Then the badge reads Cash and the cash screen is as today; past trips show Payment method Card or Cash
+
+### Out of Scope
+- Rider switching to cash (#8333); the rider's charge failing does not touch her earnings
+
+### Dependencies
+- #1582 request · #1592 cash screen · #1766 net earnings · #3990 rider fee · #1788 balance · API #8025
+
+---
+
+## [Mobile] #8333 — Driver is told the rider will pay cash 🆕
+**Feature:** #1542 Active Trip — Driver | **Sprint:** — | **API:** #8336 | **Tag:** Online payment
+
+**Description:** As a driver, I want to be told straight away when a rider switches her trip from card to cash, so that I collect the fare at the end.
+
+### Rules
+- After the switch it is a cash trip for her in every way. Arabic wording is in the mockup.
+
+### Acceptance Criteria
+**Scenario 1 — The rider switches**
+- When the rider switches to cash (#8331)
+- Then she sees “The rider will pay cash for this trip.” (a push if the app is in the background) and the badge turns to Cash
+
+**Scenario 2 — The trip ends**
+- Then she sees the cash screen (#1592) with the fare to collect, plus any rider fee (#3990)
+
+### Out of Scope
+- The driver changing the payment method
+
+### Dependencies
+- #8020 · #1592 cash screen · API #8336
+
+---
+

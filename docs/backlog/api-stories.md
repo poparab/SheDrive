@@ -1,6 +1,6 @@
 # SheDrive — API Stories
 > Canonical backlog for all [API] stories. Organized by sprint and feature.
-> Last updated: 2026-12-02 (#7668 FAQ and terms pages published at fixed links)
+> Last updated: 2026-12-20 (#8021–#8025 rewritten scenario-led; online card payment edge cases #8334–#8337: charge above the hold, failed or late charge, switch to cash, driver told of the switch, bank verification and provider unavailable)
 > Stories with changes from original are marked ✏️ | New stories marked 🆕
 
 ---
@@ -3438,6 +3438,349 @@ A read-only endpoint that returns **one number**: what the rider currently owes.
 - Figma screens with red boxes (in `docs/design/api-requests-2026-11-08/`): S3-payment-method-options.png, S3-home-outstanding-fee.png, S3-driver-profile-since-plate.png
 
 ---
+
+### Online card payment API (2026-12-13)
+
+> Round 1 — the regular cases: the amount is held on her card when she requests (fare estimate + outstanding fee, plus the hold buffer — default 20%, set by the Financial lead) and the final fare is charged at trip end. Created in ADO 2026-12-13 with tag `Online payment`. Edge cases (fare above the hold, failed charge, switching method during the trip) come in a second round.
+
+---
+
+## [API] #8021 — Rider adds, lists and removes her payment cards 🆕
+**Feature:** #1775 Payments — Rider API | **Sprint:** — | **Mobile:** #8016 | **Tag:** Online payment
+
+**Description:** As the rider app, I want to save a rider's card through the payment provider, list her cards and remove one, so that she can pay for her rides by card.
+
+### Rules
+- SheDrive keeps only the provider's **token** plus brand, last 4 and expiry; every later hold and charge uses the token. A card is saved only when the provider confirms it. Max 3.
+
+| Field | Notes |
+|---|---|
+| `id`, `brand`, `last4`, `expiry_month`, `expiry_year` | `brand`: `visa`, `mastercard`, `meeza` |
+| `expired` | true after the expiry month |
+| `in_use` | true while a trip held on it is not finished |
+
+Refusals: `card_declined`, `card_limit_reached`, `card_payment_off`, `card_in_use`, `card_not_found`.
+
+### Acceptance Criteria
+**Scenario 1 — Card saved**
+- When the provider confirms Visa •••• 4242
+- Then its token is stored and her list returns it, also if she closed the app before the answer
+
+**Scenario 2 — Used again**
+- Then later holds and charges use the token; the app never sends card details
+
+**Scenario 3 — Refused or over the limit**
+- Then `card_declined` or `card_limit_reached` is returned and nothing is saved
+
+**Scenario 4 — Same card twice**
+- Then she still has it once
+
+**Scenario 5 — Remove**
+- Then it is removed at the provider too; `card_in_use` while a trip holds on it
+
+**Scenario 6 — Switched off or account deleted**
+- Given card payment is off, adding returns `card_payment_off` and saved cards are kept
+- And when her account is deleted (#5036) all her cards are removed at the provider
+
+**Scenario 7 — No valid rider session**
+- Then the request is rejected
+
+### Out of Scope
+- Editing a card, mobile wallets, choosing the provider
+
+### Dependencies
+- Mobile #8016 · #8026 · #6689 payment options · #5036 account deletion
+
+---
+
+## [API] #8022 — Trip request carries the payment method and holds the amount on her card 🆕
+**Feature:** #1775 Payments — Rider API | **Sprint:** — | **Mobile:** #8017 | **Tag:** Online payment
+
+**Description:** As the rider app, I want a trip request to carry the rider's payment method and, for a card, to hold the amount before any driver is searched, so that a driver is only ever sent to a trip whose payment is secured.
+
+### Rules
+- **Hold** = (estimate + outstanding fee) × (1 + buffer), rounded up to a whole EGP; returned as `hold_amount` with the estimate (#1628).
+- Card order: #1629 checks → hold → request created → matching (#1630). No hold, no request. A card trip's fare is held by SheDrive (#3997).
+
+| Field | Notes |
+|---|---|
+| `payment_method` | `cash` (default) or `card` |
+| `card_id` | Required with `card` |
+
+The trip stores the method, card brand and last 4, held amount and time, and buffer used. Refusals: `card_declined`, `card_not_usable`, `card_payment_off`.
+
+### Acceptance Criteria
+**Scenario 1 — Hold accepted**
+- Given the estimate is 100.00 EGP, `hold_amount` 120
+- Then 120 is held with the token, the request is created and matching starts
+
+**Scenario 2 — Fee and rounding**
+- Given she owes 20.00, `hold_amount` is 144; a 96.50 estimate gives 116
+
+**Scenario 3 — Declined**
+- Then `card_declined`, no request, no driver offered
+
+**Scenario 4 — Buffer changes after the estimate**
+- Then the `hold_amount` she was shown is held
+
+**Scenario 5 — Sent twice**
+- Given the same idempotency key, one hold and one request exist
+
+**Scenario 6 — Reading her trip**
+- Then it returns the method with brand and last 4; payment options (#6689) mark her last method `default`
+
+**Scenario 7 — Cash, or no valid session**
+- Cash holds nothing; a request without a valid rider session is rejected
+
+### Out of Scope
+- Bank verification (#8337), switching to cash (#8335), fare above the hold (#8334)
+
+### Dependencies
+- Mobile #8017 · #1628 · #1629 · #1630 · #4004 · #6689 · #3997 · #8021 · #8026
+
+---
+
+## [API] #8023 — Card trip is charged the final fare at trip end and the rest of the hold is released 🆕
+**Feature:** #1775 Payments — Rider API | **Sprint:** — | **Mobile:** #8018 | **Tag:** Online payment
+
+**Description:** As the SheDrive platform, I want a card trip's final fare to be charged from the held amount when the trip ends and the rest of the hold released, so that the rider pays exactly the final fare and the driver is credited her earnings.
+
+### Rules
+- At settlement (#1636): charge fare + recovered fee (#4000) from the hold, release the rest, once per trip. The driver is credited her net earnings (#3997).
+- Returns `payment_method`, `card_brand`, `card_last4`, `charged_amount`, `released_amount` (0.00 hides the release line), `charged_at`.
+
+### Acceptance Criteria
+**Scenario 1 — Fare below the hold**
+- Given 120 held, fare 96.50
+- Then 96.50 is charged, 23.50 released, the driver credited on 96.50
+
+**Scenario 2 — Fee recovered**
+- Given 144 held, fare 100.00, fee 20.00
+- Then 120.00 is charged, 24.00 released; the driver has no fee-recovery debit
+
+**Scenario 3 — Settled twice**
+- Then the card is charged once and the ledger has one entry
+
+**Scenario 4 — Read by the app**
+- Then the completed-trip fare (#3058), history and detail (#5912, #1714) return the fields above
+
+**Scenario 5 — Cash, or no valid session**
+- Cash is charged nothing; a request without a valid session is rejected
+
+### Out of Scope
+- Above the hold, failed or late charges (#8334), refunds, receipts
+
+### Dependencies
+- Mobile #8018 · #1636 · #3058 · #4000 · #3997 · #5912 · #1714 · #8022
+
+---
+
+## [API] #8024 — Card hold is released, or the cancellation fee is charged, when a card trip does not complete 🆕
+**Feature:** #1775 Payments — Rider API | **Sprint:** — | **Mobile:** #8019 | **Tag:** Online payment
+
+**Description:** As the SheDrive platform, I want the amount held on a rider's card released when her trip does not happen, or the cancellation fee charged from it, so that no money stays held for a trip that ended without a ride.
+
+### Rules
+- No ride → full release, unless a cancellation fee applies (#1764): fee charged from the hold, rest released. Once per trip.
+
+### Acceptance Criteria
+**Scenario 1 — No driver, expired, or driver cancels**
+- Then the whole hold is released (#1630, #1631, #1720)
+
+**Scenario 2 — Free cancellation**
+- Then the whole hold is released (#1715)
+
+**Scenario 3 — Cancellation with a fee**
+- Given 120 held and a 20.00 fee
+- Then 20.00 is charged, 100 released, and fee history (#5913) shows it `settled`
+
+**Scenario 4 — Cancel sheet data**
+- Then `fee_payment` is `card` on a card trip, `next_ride` on cash (#6687)
+
+**Scenario 5 — Sent twice, or no valid session**
+- The fee is charged once; a request without a valid session is rejected
+
+### Out of Scope
+- Failed fee or release (#8334), cash-trip fees
+
+### Dependencies
+- Mobile #8019 · #1715 · #1720 · #1764 · #6687 · #5913 · #8022
+
+---
+
+## [API] #8025 — Driver app receives the trip's payment method and that a card trip is already paid 🆕
+**Feature:** #1609 Active Trip — Driver API | **Sprint:** — | **Mobile:** #8020 | **Tag:** Online payment
+
+**Description:** As the driver app, I want every trip to say whether it is paid in cash or by card, and a completed card trip to say there is nothing to collect, so that the driver never asks a rider to pay twice.
+
+### Rules
+- The driver app never gets card details. Net earnings are worked out the same for cash and card.
+
+| Field | Cash trip | Card trip |
+|---|---|---|
+| `payment_method` | `cash` | `card` |
+| `amount_to_collect` | Fare + rider fee | 0.00 |
+| `paid_in_app` | 0.00 | Fare + rider fee |
+
+### Acceptance Criteria
+**Scenario 1 — Card trip**
+- Then the offer, active trip, history and detail (#1630, #1649, #1653, #4022, #1718) return `payment_method: card`
+
+**Scenario 2 — Completed**
+- Given fare 100.00, commission 20%, rider fee 20.00
+- Then `amount_to_collect` 0.00, `paid_in_app` 120.00, `net_earnings` 80.00 (#3058)
+
+**Scenario 3 — Statement**
+- Then the card trip shows as earnings owed to her with its payout status (#1781, #5631)
+
+**Scenario 4 — Cash, or no valid session**
+- Cash figures are as today; a request without a valid driver session is rejected
+
+### Out of Scope
+- Rider switching to cash (#8336)
+
+### Dependencies
+- Mobile #8020 · #8022 · #8023 · #3058 · #3997 · #1781
+
+---
+
+## [API] #8334 — Card charge above the hold, a failed charge and a late answer are settled without charging twice 🆕
+**Feature:** #1775 Payments — Rider API | **Sprint:** — | **Mobile:** #8330 | **Tag:** Online payment
+
+**Description:** As the SheDrive platform, I want a card trip whose charge does not fit the hold, fails or gets no answer to end with the rider owing exactly what was not charged, so that she is never charged twice and the driver is always paid.
+
+### Rules
+- Uncharged amounts go to her balance as `unpaid_card_charge`, recovered on her next trip (#4000). The driver is always credited; SheDrive carries the loss.
+- The provider's status is checked before any retry. Adds `charge_status` (`charged`, `extra_charged`, `unpaid`, `pending`), `extra_charged_amount`, `unpaid_amount`.
+
+### Acceptance Criteria
+**Scenario 1 — Fare above the hold**
+- Given 60 held, fare 65.00
+- Then 60 is charged from the hold and 5.00 to the same card straight after: `extra_charged`
+
+**Scenario 2 — Extra refused**
+- Then `unpaid`, 5.00 added to her balance; the driver is credited on 65.00
+
+**Scenario 3 — Charge from the hold fails**
+- Then it is retried once; if it fails again the hold is released and the fare goes to her balance
+
+**Scenario 4 — Hold expired at the bank**
+- Then the fare is charged as a new charge with the token, else as Scenario 3
+
+**Scenario 5 — No answer**
+- Then `pending`; nothing is retried until the provider's status is known, then the result is pushed to her
+
+**Scenario 6 — Cancellation fee refused**
+- Then the hold is released and the fee goes to her balance as on a cash trip
+
+**Scenario 7 — Release fails**
+- Then it is retried until confirmed
+
+**Scenario 8 — Repeated**
+- Then each amount is charged once and her balance has one entry
+
+### Out of Scope
+- Refunds, chargebacks, charging outside a trip
+
+### Dependencies
+- Mobile #8330 · #8023 · #8024 · #4000 · #4004 · #5913 · #3997
+
+---
+
+## [API] #8335 — Rider switches a card trip to cash and the hold is released 🆕
+**Feature:** #1775 Payments — Rider API | **Sprint:** — | **Mobile:** #8331 | **Tag:** Online payment
+
+**Description:** As the rider app, I want to switch a rider's card trip to cash, so that she can pay the driver in cash and nothing stays held on her card.
+
+### Rules
+- Card → cash once, from acceptance until trip end. The hold is released in full and it becomes a cash trip (#3997, #4000).
+- Refusals: `trip_already_ended`, `already_cash`, `not_accepted`.
+
+### Acceptance Criteria
+**Scenario 1 — Switch**
+- Given 120 held
+- Then 120 is released, the method is `cash`, the driver is told (#8336) and nothing is charged at the end
+
+**Scenario 2 — She owed a fee**
+- Then it moves to the driver's amount to collect
+
+**Scenario 3 — Too late**
+- Then `trip_already_ended` and the trip is charged by card
+
+**Scenario 4 — Cancel after switching**
+- Then any fee goes to her balance as on a cash trip
+
+**Scenario 5 — Sent twice, or no valid session**
+- The hold is released once; a request without a valid rider session is rejected
+
+### Out of Scope
+- Cash → card, card → card
+
+### Dependencies
+- Mobile #8331 · #8022 · #8336 · #3997 · #4000
+
+---
+
+## [API] #8336 — Driver app is told when a trip switches from card to cash 🆕
+**Feature:** #1609 Active Trip — Driver API | **Sprint:** — | **Mobile:** #8333 | **Tag:** Online payment
+
+**Description:** As the driver app, I want to be told the moment a rider switches her trip to cash, so that the driver collects the fare at the end.
+
+### Rules
+- After the switch every driver response returns `payment_method: cash` and the cash figures of #8025.
+
+### Acceptance Criteria
+**Scenario 1 — Live update**
+- Then the open driver app gets a `payment_method_changed` event; in the background, a push “The rider will pay cash for this trip.”
+
+**Scenario 2 — Completed**
+- Given fare 100.00 and a 20.00 rider fee
+- Then `amount_to_collect` 120.00, `paid_in_app` 0.00
+
+**Scenario 3 — No valid session**
+- Then the request is rejected
+
+### Out of Scope
+- The driver changing the method
+
+### Dependencies
+- Mobile #8333 · #8025 · #8335
+
+---
+
+## [API] #8337 — Hold that needs bank verification, or when the payment provider is unavailable 🆕
+**Feature:** #1775 Payments — Rider API | **Sprint:** — | **Mobile:** #8332 | **Tag:** Online payment
+
+**Description:** As the rider app, I want to know when the rider's bank needs her to confirm the hold, or when card payment can't be reached, so that the app can guide her and no driver is sent to an unpaid trip.
+
+### Rules
+- No request until the hold is accepted; the bank's answer comes from the provider, never the app.
+- Responses: `verification_required` (with what the app needs to open the bank's page), `payment_unavailable` (no answer in 30 seconds).
+
+### Acceptance Criteria
+**Scenario 1 — Verified**
+- Then `verification_required`; once the provider reports the hold accepted, the request is created and matching starts
+
+**Scenario 2 — Not verified**
+- Then `card_declined` and nothing is held
+
+**Scenario 3 — No answer**
+- Then `payment_unavailable`, no request; a hold placed late is released
+
+**Scenario 4 — Retry**
+- Then a new idempotency key tries again; the same key never places a second hold
+
+**Scenario 5 — No valid session**
+- Then the request is rejected
+
+### Out of Scope
+- Choosing the provider
+
+### Dependencies
+- Mobile #8332 · #8022
+
+---
+
 
 ### Feature 20 — Trip Cancellation API
 

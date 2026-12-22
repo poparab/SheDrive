@@ -1,6 +1,6 @@
 # SheDrive — Mobile Rider Stories
 > Canonical backlog for all [Mobile] Rider stories. Organized by sprint and feature.
-> Last updated: 2026-12-02 (#7662 App settings and Contact support removed from the menu; #7666 FAQ and terms open as web pages)
+> Last updated: 2026-12-20 (#8016–#8019 rewritten scenario-led; online card payment edge cases #8330–#8332: extra or failed charge, switch to cash, bank confirmation and card payment unavailable)
 > Stories with changes from original are marked ✏️
 
 ---
@@ -2478,103 +2478,282 @@ The payment-method section is static — it is not fetched, so it has no loading
 
 ---
 
-## [Mobile] #1732 — Rider selects a payment method ♻️
-**Feature:** Feature 22 — Payments & Outstanding Fees (Rider) | **Sprint:** Awaiting payment integration (not scheduled)
+### Online card payment — hold on request, charge at trip end (2026-12-13)
 
-**Description:** As a rider, I want to select my preferred payment method before booking a ride so that I and the driver both know how the fare will be settled at the end of the trip.
+> #1732 and #1734 (a single charge at trip end) were set to Removed in ADO on 2026-12-13; #8017 and #8018 replace them.
 
-### Background
-
-A payment method selector is shown on the home screen between the fare estimate and the "Request Ride" button. The available options for this sprint are Cash and Card (online payment). The default is Cash unless the rider has a saved preference. The selected method is included in the trip request payload via #1730 and is visible to the driver on the active trip screen. The payment method cannot be changed after the trip request is submitted.
-
-### Acceptance Criteria
-
-**Scenario 1 — Rider selects Cash**
-- Given the rider is on the home screen with a pickup and destination set
-- When she selects "Cash" as her payment method
-- Then "Cash" is highlighted as the selected option
-- And the fare estimate area shows "الدفع نقداً" / "Pay with Cash"
-
-**Scenario 2 — Rider selects Card (online payment)**
-- Given the rider selects "Card" as her payment method
-- Then "Card" is highlighted as the selected option
-- And the fare estimate area shows the estimated charge amount
-
-**Scenario 3 — Default is Cash for a new rider**
-- Given the rider has never selected a payment method before
-- When she opens the home screen
-- Then "Cash" is pre-selected by default
-
-**Scenario 4 — Last used method is pre-selected on return**
-- Given the rider previously used Card for her last trip
-- When she opens the home screen for a new booking
-- Then "Card" is pre-selected
-
-**Scenario 5 — Selected method is passed with trip request**
-- Given the rider has selected a payment method and taps "Request Ride"
-- Then the selected payment method is included in the trip request payload sent via #1730
-
-### Out of Scope
-- Card details entry or saved card management (handled separately)
-- Wallet top-up
-- Payment method change after trip submission
-- Promo codes
-
-### Dependencies
-- #1730 — Rider selects payment method for trip (API — must be live)
-- #1552 — Rider sees fare estimate before requesting (must be built)
+> Round 1 — the regular cases: the amount is held on her card when she requests (fare estimate + outstanding fee, plus the hold buffer — default 20%, set by the Financial lead) and the final fare is charged at trip end. Created in ADO 2026-12-13 with tag `Online payment`. Edge cases (fare above the hold, failed charge, switching method during the trip) come in a second round.
 
 ---
 
-## [Mobile] #1734 — Rider completes online card payment at trip end ♻️
-**Feature:** Feature 22 — Payments & Outstanding Fees (Rider) | **Sprint:** Awaiting payment integration (not scheduled)
+## [Mobile] #8016 — Rider adds and removes a payment card 🆕
+**Feature:** #1768 Payments — Rider | **Sprint:** — | **API:** #8021 | **Tag:** Online payment
 
-**Description:** As a rider, I want to be charged automatically via my card at the end of a trip so that I do not need to carry cash.
+**Description:** As a rider, I want to save a card in the app and remove it when I no longer use it, so that I can pay for my rides without cash.
 
-### Background
-
-When the trip's payment method is Card, the trip-complete screen shows a payment processing state before the usual trip summary and rating prompt. The payment is charged automatically via #1733. If payment succeeds, the rider sees the charged amount and a receipt note. If payment fails, the rider is offered a Retry option and a "Pay Cash to Driver" fallback.
+### Rules
+- Card details are typed once, on the payment provider's secure form; SheDrive never keeps the card number. Max 3 cards.
+- Arabic wording is in the mockup.
 
 ### Acceptance Criteria
+**Scenario 1 — First card**
+- Given she has no saved card
+- When she taps Add card and adds Visa •••• 4242 on the provider's form
+- Then “Card added” shows and the card is listed under Cash with its expiry and Remove
 
-**Scenario 1 — Card payment processes successfully**
-- Given the trip ends and the payment method is Card
-- When the trip-complete screen loads
-- Then a payment processing indicator is shown briefly
-- And on success, the trip summary is shown with the charged amount
-- And a receipt confirmation is shown to the rider
-- And the driver is notified that payment was received
+**Scenario 2 — Used again**
+- Given Visa •••• 4242 is saved
+- Then on her next ride she just chooses it (#8017) and types nothing
 
-**Scenario 2 — Card payment fails — rider retries**
-- Given the card payment fails
-- When the rider taps "Retry Payment"
-- Then the payment is attempted again via #1733
-- And on success, the normal completion flow continues
+**Scenario 3 — Card refused**
+- When the bank refuses the card
+- Then the form stays open with “This card couldn't be added. Check the details or try another card.”
 
-**Scenario 3 — Card payment fails — rider switches to cash**
-- Given the card payment fails after retry
-- When the rider taps "Pay Cash to Driver"
-- Then the trip is marked as cash-settled
-- And the driver is notified to collect cash
-- And the rider sees the cash amount to hand over
+**Scenario 4 — Limit and expiry**
+- Given she has 3 cards, Add card is hidden
+- And an expired card shows Expired and can't be chosen
 
-**Scenario 4 — Cash trip skips card payment screen**
-- Given the trip's payment method is Cash
-- When the trip-complete screen loads
-- Then no payment processing state is shown
-- And the cash fare amount to hand to the driver is displayed
+**Scenario 5 — Remove**
+- When she removes Visa •••• 4242 and confirms
+- Then it is gone and “Card removed” shows
+- And if a trip in progress is paid with it: “You can remove this card after your current trip ends.”
+
+**Scenario 6 — Card payment switched off**
+- Given card payment is off (#8026)
+- Then only Cash is listed; her cards come back when it is on again
 
 ### Out of Scope
-- Card details entry (card is pre-saved separately)
-- Partial payments
-- Refunds
+- Editing a card, choosing a default by hand, mobile wallets
 
 ### Dependencies
-- #1733 — Trip fare is charged to rider's card at trip completion (API — must be live)
-- #1564 — Rider sees trip summary with cash fare (must be built)
+- #3992 Payment Methods screen · API #8021 · #8026 card payment switch
 
 ---
 
+## [Mobile] #8017 — Rider chooses cash or card, and the amount is held on her card when she requests 🆕
+**Feature:** #1768 Payments — Rider | **Sprint:** — | **API:** #8022 | **Tag:** Online payment
+
+**Description:** As a rider, I want to choose cash or one of my cards before I request a ride, so that I know how I will pay and my payment is ready before a driver is sent to me.
+
+### Rules
+- On a card, the amount is held when she taps Request Ride, before any driver is searched. The amount comes from the API with the estimate.
+- Arabic wording is in the mockup.
+
+### Acceptance Criteria
+**Scenario 1 — Choose a card**
+- Given the estimate is 100.00 EGP and the buffer is 20%
+- When she taps Change under the estimate and picks Visa •••• 4242
+- Then the row shows the card and “We'll hold EGP 120 on your card. You only pay the final fare — the rest is released when the trip ends.”
+
+**Scenario 2 — Hold accepted**
+- When she taps Request Ride
+- Then the button reads “Reserving the amount on your card…”, then the search starts as today (#1553)
+
+**Scenario 3 — She owes a fee**
+- Given she also owes 20.00 EGP
+- Then the note says EGP 144
+
+**Scenario 4 — Card declined**
+- When the card is declined
+- Then a sheet says no amount was held and no driver was requested, with Choose another method and Pay cash
+
+**Scenario 5 — Last method remembered**
+- Given her last trip was paid with Visa •••• 4242
+- Then it is chosen on her next estimate; Cash if the card is gone or expired
+
+**Scenario 6 — Estimate refreshed**
+- When the estimate is refreshed (#6701)
+- Then the held amount in the note follows it
+
+**Scenario 7 — Card payment off, and during the trip**
+- Given card payment is off, the row shows Cash with no Change
+- And on a card trip the searching and trip screens show the card next to the fare
+
+### Out of Scope
+- Switching to cash after the request (#8331), bank confirmation (#8332), split payment, promo codes
+
+### Dependencies
+- #1552 estimate · #6701 refresh · #1553 request · #8016 cards · API #8022 · replaces #1732
+
+---
+
+## [Mobile] #8018 — Rider pays by card at the end of the trip 🆕
+**Feature:** #1768 Payments — Rider | **Sprint:** — | **API:** #8023 | **Tag:** Online payment
+
+**Description:** As a rider, I want the final fare to be charged to my card when the trip ends, so that I leave the car without handling cash.
+
+### Rules
+- She does nothing at the end: the fare is charged from the hold and the rest is released. A cash trip's screen stays as today.
+- Arabic wording is in the mockup.
+
+### Acceptance Criteria
+**Scenario 1 — Fare below the hold**
+- Given EGP 120 was held and the fare is 96.50 EGP
+- When the trip ends
+- Then Trip Completed shows “Paid with Visa •••• 4242” and “EGP 23.50 of the hold was released back to your card. Your bank may take a few days to show it.”
+
+**Scenario 2 — A fee from an earlier trip**
+- Given she owed 20.00 EGP
+- Then 120.00 is charged and the fee keeps its own line (#3999)
+
+**Scenario 3 — Whole hold charged**
+- Given the charge equals the hold
+- Then there is no release line
+
+**Scenario 4 — Push and history**
+- Given the app is closed, the push reads “Your trip is complete. EGP 96.50 was charged to your card.”
+- And her past trip shows Payment method “Card · Visa •••• 4242” (#1568)
+
+### Out of Scope
+- Fare above the hold or a failed charge (#8330), switching to cash (#8331), receipts, tips, refunds
+
+### Dependencies
+- #1564 Trip Completed · #3999 fee line · #1563 push · #1568 trip detail · API #8023 · replaces #1734
+
+---
+
+## [Mobile] #8019 — Rider sees her card hold released, or the cancellation fee charged, when a card trip does not happen 🆕
+**Feature:** #1768 Payments — Rider | **Sprint:** — | **API:** #8024 | **Tag:** Online payment
+
+**Description:** As a rider, I want to know what happens to the amount held on my card when my trip is cancelled or no driver is found, so that I am never left wondering about my money.
+
+### Rules
+- Card trips only. A card trip's cancellation fee is charged from the hold, never added to Outstanding Fees.
+- Arabic wording is in the mockup.
+
+### Acceptance Criteria
+**Scenario 1 — No driver, or the driver cancels**
+- Given EGP 120 is held
+- When no driver is found (#1557) or the driver cancels
+- Then she sees “The hold on your card was released.”
+
+**Scenario 2 — Free cancellation**
+- When she opens the cancel sheet inside the free period (#1719)
+- Then it adds “The hold on your card will be released.”
+
+**Scenario 3 — Cancellation with a fee**
+- Given the fee is 20.00 EGP
+- Then the sheet adds “EGP 20 cancellation fee will be charged to your card. The rest of the hold is released.”
+- When she confirms, “EGP 20 was charged to your card.” shows and Fee History lists the fee as Settled
+
+### Out of Scope
+- The fee charge failing (#8330), fee rules (#1764)
+
+### Dependencies
+- #1719 cancel · #1557 no driver · #5914 fees · API #8024
+
+---
+
+## [Mobile] #8330 — Rider is told when her card trip costs more than the hold or the card charge fails 🆕
+**Feature:** #1768 Payments — Rider | **Sprint:** — | **API:** #8334 | **Tag:** Online payment
+
+**Description:** As a rider, I want to be told plainly when my trip cost more than the amount held, or when my card could not be charged, so that I know what I paid and what I still owe.
+
+### Rules
+- What can't be charged becomes an outstanding fee (“Unpaid card charge”), added to her next ride. She is never charged twice.
+- Arabic wording is in the mockup.
+
+### Acceptance Criteria
+**Scenario 1 — Extra charged**
+- Given EGP 60 was held and the fare is 65.00 EGP
+- Then Trip Completed says “The trip cost more than the amount held. EGP 5 more was charged to your card.”
+
+**Scenario 2 — Extra charge fails**
+- When the extra 5.00 is refused
+- Then the warning reads “We couldn't charge the remaining EGP 5 to your card. It will be added to your next ride.”
+- And Payment Methods shows 5.00 outstanding as an Unpaid card charge
+
+**Scenario 3 — Whole charge fails**
+- When the card can't be charged at all
+- Then there is no “Paid with” line, the warning says EGP 65 will be added to her next ride, and the hold is released
+
+**Scenario 4 — Late answer**
+- Given the provider hasn't answered when the trip ends
+- Then she sees “We're confirming your card payment. We'll let you know when it's done.” and later a push with the result
+
+**Scenario 5 — Recovered next trip**
+- Given she owes 5.00
+- Then her next card hold includes it, or she pays it to the driver on a cash trip (#3990)
+
+**Scenario 6 — Cancellation fee refused**
+- When a card trip's 20.00 fee can't be charged
+- Then “We couldn't charge the EGP 20 fee to your card. It will be added to your next ride.” shows
+
+### Out of Scope
+- Paying what she owes outside a trip, refunds, blocking her from booking
+
+### Dependencies
+- #8018 · #8019 · #3999 fee line · #5914 fees · API #8334
+
+---
+
+## [Mobile] #8331 — Rider switches a card trip to cash 🆕
+**Feature:** #1768 Payments — Rider | **Sprint:** — | **API:** #8335 | **Tag:** Online payment
+
+**Description:** As a rider, I want to switch my trip from card to cash after a driver has accepted it, so that I can still pay if I would rather use cash.
+
+### Rules
+- Card → cash once, from acceptance until the trip ends. Never cash → card. The hold is released in full.
+- Arabic wording is in the mockup.
+
+### Acceptance Criteria
+**Scenario 1 — Switch**
+- Given a card trip after acceptance
+- When she taps Pay cash instead and confirms Pay cash
+- Then “You'll pay this trip in cash. The hold on your card was released.” shows, the method reads Cash and the button is gone
+- And the trip ends on the cash Trip Completed
+
+**Scenario 2 — Keep card**
+- When she taps Keep card, nothing changes
+
+**Scenario 3 — She owed a fee**
+- Then she pays it to the driver with the fare (#3990)
+
+**Scenario 4 — Too late**
+- Given the driver ends the trip while the sheet is open
+- When she taps Pay cash
+- Then “Your trip has ended and was paid by card.” shows and nothing changes
+
+**Scenario 5 — Cancel after switching**
+- Then the cancel sheet uses the cash wording and any fee goes to her next ride
+
+### Out of Scope
+- Switching during the search, card → card, after the trip ends
+
+### Dependencies
+- #8017 · #1719 cancel · #8333 driver told · API #8335
+
+---
+
+## [Mobile] #8332 — Rider's bank asks her to confirm the hold, or card payment is unavailable 🆕
+**Feature:** #1768 Payments — Rider | **Sprint:** — | **API:** #8337 | **Tag:** Online payment
+
+**Description:** As a rider, I want to be guided when my bank asks me to confirm the amount held, or when card payment is not working, so that I can still get my ride.
+
+### Rules
+- No driver is searched until the hold is accepted; she can always pay cash instead.
+- Arabic wording is in the mockup.
+
+### Acceptance Criteria
+**Scenario 1 — Bank confirms**
+- When she taps Request Ride with a card and her bank wants to confirm
+- Then the bank's page opens (“Confirm with your bank”); once she confirms, the search starts
+
+**Scenario 2 — She cancels the bank's page**
+- Then she sees the “Your card was declined” sheet (#8017) and nothing is held
+
+**Scenario 3 — Card payment unavailable**
+- Given the provider can't be reached
+- Then a sheet says “Card payment isn't available right now”, nothing was held, with Pay cash and Try again
+- When she taps Try again, the hold is tried again
+
+### Out of Scope
+- Choosing the payment provider
+
+### Dependencies
+- #8017 · API #8337
+
+---
 
 
 # Payouts, settlement import and maker-checker (2026-10-14)
